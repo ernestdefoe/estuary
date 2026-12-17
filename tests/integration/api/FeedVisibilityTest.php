@@ -139,6 +139,11 @@ class FeedVisibilityTest extends TestCase
         $this->assertSame('Call 1', $entry['attributes']['title']);
         $this->assertStringEndsWith('/callboard/1-call-1', $entry['attributes']['url']);
         $this->assertSame('users', $entry['relationships']['user']['data']['type']);
+
+        $chapter = json_decode((string) $this->send($this->request('GET', '/api/estuary-entries')->withQueryParams(['filter' => ['type' => 'anthology-chapters']]))->getBody(), true)['data'][0];
+        // The test app loads no locale strings, so the label is its key here; the number is checked on a forum.
+        $this->assertSame('ernestdefoe-estuary.lib.chapter_of', $chapter['attributes']['context']);
+        $this->assertSame('Discussion 7', $chapter['attributes']['title']);
     }
 
     #[Test]

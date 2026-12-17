@@ -3,7 +3,7 @@
     list-style: none;
     margin: 8px 0 12px;
     padding: 0;
-    max-width: 640px;
+    max-width: 720px;
   }
 
   &-row {
@@ -40,5 +40,13 @@
   &-move {
     display: inline-flex;
     gap: 2px;
+  }
+}
+
+// One line per source on a wide screen; on a phone the row wraps.
+@media (min-width: 768px) {
+  .EstuarySources-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
   }
 }

@@ -119,17 +119,20 @@ class ChapterSource extends QuerySource implements ClaimsDiscussions
     {
         $chapters = $this->collect($items, Chapter::class);
         $ids = $chapters->keys()->all();
-        // Each chapter's number in its series (ties by id, as Anthology reads them), in one query.
-        $numbers = Chapter::query()->whereIn('anthology_chapters.discussion_id', $ids)
-            ->select('anthology_chapters.discussion_id')
-            ->selectSub(function (QueryBuilder $earlier) {
-                $earlier->from('anthology_chapters as earlier')->selectRaw('count(*)')
-                    ->whereColumn('earlier.series_id', 'anthology_chapters.series_id')
-                    ->where(fn (QueryBuilder $q) => $q->whereColumn('earlier.position', '<', 'anthology_chapters.position')
-                        ->orWhere(fn (QueryBuilder $q) => $q->whereColumn('earlier.position', 'anthology_chapters.position')
-                            ->whereColumn('earlier.discussion_id', '<=', 'anthology_chapters.discussion_id')));
-            }, 'number')
-            ->toBase()->pluck('number', 'discussion_id');
+        // Each chapter's number in its series, read in Anthology's order (position, then id): one query
+        // for every series on the page.
+        $numbers = [];
+        $count = [];
+        $order = Chapter::query()->whereIn('anthology_chapters.series_id', $chapters->pluck('series_id')->unique()->values()->all())
+            ->orderBy('anthology_chapters.position')->orderBy('anthology_chapters.discussion_id')
+            ->toBase()->get(['anthology_chapters.discussion_id', 'anthology_chapters.series_id']);
+        foreach ($order as $row) {
+            $series = is_numeric($row->series_id ?? null) ? (int) $row->series_id : 0;
+            $count[$series] = ($count[$series] ?? 0) + 1;
+            if (is_numeric($row->discussion_id ?? null) && $chapters->has((int) $row->discussion_id)) {
+                $numbers[(int) $row->discussion_id] = $count[$series];
+            }
+        }
 
         $discussions = Discussion::query()->whereIn('discussions.id', $ids)->with('firstPost')->get()->keyBy('id');
         $series = Series::query()->whereIn('anthology_series.id', $chapters->pluck('series_id')->unique()->values()->all())->get()->keyBy('id');
@@ -154,7 +157,7 @@ class ChapterSource extends QuerySource implements ClaimsDiscussions
                 userId: $discussion->user_id !== null ? (int) $discussion->user_id : null,
                 excerpt: $first instanceof CommentPost && $first->hidden_at === null ? Text::excerpt($first->content) : null,
                 imageUrl: $this->covers->url($book),
-                context: $this->translator->trans('ernestdefoe-estuary.lib.chapter_of', ['number' => is_numeric($numbers[$id] ?? null) ? (int) $numbers[$id] : 1, 'series' => (string) $book->title]),
+                context: $this->translator->trans('ernestdefoe-estuary.lib.chapter_of', ['number' => $numbers[$id] ?? 1, 'series' => (string) $book->title]),
             );
         }
 
