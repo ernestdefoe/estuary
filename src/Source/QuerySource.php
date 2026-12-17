@@ -51,7 +51,6 @@ abstract class QuerySource implements Source
 
     public function fetch(User $actor, ?Cursor $cursor, int $limit): array
     {
-        $this->stoppedAt = null;
         $rows = [];
         $size = $limit;
 

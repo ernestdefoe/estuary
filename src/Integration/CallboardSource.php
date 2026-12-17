@@ -100,7 +100,7 @@ class CallboardSource extends QuerySource implements ClaimsDiscussions
                 type: $this->typeLabel((string) $post->type),
                 title: (string) $post->title,
                 url: $this->url->to('forum')->route('callboard.post', ['id' => $post->id.'-'.$post->slug]),
-                userId: (int) $post->user_id,
+                userId: $post->user_id !== null ? (int) $post->user_id : null,
                 excerpt: Text::excerpt($post->summary),
                 badges: [...$this->stateBadges($post), ...$skills],
             );

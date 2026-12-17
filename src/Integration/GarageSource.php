@@ -77,7 +77,7 @@ class GarageSource extends QuerySource
                 type: $type,
                 title: (string) $build->title,
                 url: $this->url->to('forum')->route('garage.build', ['id' => $build->id.'-'.$build->slug]),
-                userId: (int) $build->user_id,
+                userId: $build->user_id !== null ? (int) $build->user_id : null,
                 excerpt: Text::excerpt($build->tagline !== null && $build->tagline !== '' ? $build->tagline : $build->story),
                 imageUrl: $this->photos->present($build->photos[0] ?? null)['small'] ?? null,
                 context: $build->category?->name,

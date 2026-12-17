@@ -119,20 +119,7 @@ class ChapterSource extends QuerySource implements ClaimsDiscussions
     {
         $chapters = $this->collect($items, Chapter::class);
         $ids = $chapters->keys()->all();
-        // Each chapter's number in its series, read in Anthology's order (position, then id): one query
-        // for every series on the page.
-        $numbers = [];
-        $count = [];
-        $order = Chapter::query()->whereIn('anthology_chapters.series_id', $chapters->pluck('series_id')->unique()->values()->all())
-            ->orderBy('anthology_chapters.position')->orderBy('anthology_chapters.discussion_id')
-            ->toBase()->get(['anthology_chapters.discussion_id', 'anthology_chapters.series_id']);
-        foreach ($order as $row) {
-            $series = is_numeric($row->series_id ?? null) ? (int) $row->series_id : 0;
-            $count[$series] = ($count[$series] ?? 0) + 1;
-            if (is_numeric($row->discussion_id ?? null) && $chapters->has((int) $row->discussion_id)) {
-                $numbers[(int) $row->discussion_id] = $count[$series];
-            }
-        }
+        $numbers = $this->numbers($chapters, $actor);
 
         $discussions = Discussion::query()->whereIn('discussions.id', $ids)->with('firstPost')->get()->keyBy('id');
         $series = Series::query()->whereIn('anthology_series.id', $chapters->pluck('series_id')->unique()->values()->all())->get()->keyBy('id');
@@ -162,5 +149,47 @@ class ChapterSource extends QuerySource implements ClaimsDiscussions
         }
 
         return $entries;
+    }
+
+    /**
+     * Each chapter's number as Anthology shows it to this reader: its place among the series'
+     * chapters they can read, by position then id. A hidden chapter is never counted, so a number
+     * can't hint that one exists. Ids only, up to the furthest chapter on the page, in two queries.
+     *
+     * @param \Illuminate\Database\Eloquent\Collection<int, Chapter> $chapters
+     * @return array<int, int>
+     */
+    private function numbers(\Illuminate\Database\Eloquent\Collection $chapters, User $actor): array
+    {
+        $upTo = 0;
+        foreach ($chapters as $chapter) {
+            $upTo = max($upTo, (int) $chapter->position);
+        }
+        $rows = Chapter::query()
+            ->whereIn('anthology_chapters.series_id', $chapters->pluck('series_id')->unique()->values()->all())
+            ->where('anthology_chapters.position', '<=', $upTo)
+            ->orderBy('anthology_chapters.position')->orderBy('anthology_chapters.discussion_id')
+            ->toBase()->get(['anthology_chapters.discussion_id', 'anthology_chapters.series_id']);
+
+        $readable = [];
+        $ids = $rows->pluck('discussion_id')->all();
+        foreach ($ids === [] ? [] : $this->discussions->query($actor)->whereIn('discussions.id', $ids)->pluck('discussions.id') as $id) {
+            if (is_numeric($id)) {
+                $readable[(int) $id] = true;
+            }
+        }
+
+        $numbers = [];
+        $count = [];
+        foreach ($rows as $row) {
+            $id = is_numeric($row->discussion_id ?? null) ? (int) $row->discussion_id : 0;
+            $series = is_numeric($row->series_id ?? null) ? (int) $row->series_id : 0;
+            if (isset($readable[$id])) {
+                $count[$series] = ($count[$series] ?? 0) + 1;
+                $numbers[$id] = $count[$series];
+            }
+        }
+
+        return $numbers;
     }
 }

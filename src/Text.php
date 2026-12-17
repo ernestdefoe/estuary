@@ -52,14 +52,20 @@ final class Text
             return null;
         }
 
-        $text = strip_tags($source);
+        // Hidden text goes with its markers, before any marker is stripped: spoilers in BBCode,
+        // Markdown (>! … !<) and Discord style (|| … ||). A mention keeps just the name.
+        $text = (string) preg_replace('/\[(i?spoiler)\b[^\]]*\].*?\[\/\1\]/isu', ' ', $source);
+        $text = (string) preg_replace('/(>|&gt;)!.*?!(<|&lt;)/su', ' ', $text);
+        $text = (string) preg_replace('/\|\|.*?\|\|/su', ' ', $text);
+        $text = (string) preg_replace('/@"([^"]+)"#[pu]?\d+/u', '@$1', $text);
+        $text = strip_tags($text);
         // Images and links keep their words, code fences and BBCode tags go, Markdown marks go.
         $text = (string) preg_replace('/!\[[^\]]*\]\([^)]*\)/u', ' ', $text);
         $text = (string) preg_replace('/\[([^\]]+)\]\([^)]*\)/u', '$1', $text);
         $text = (string) preg_replace('/```.*?```/su', ' ', $text);
         $text = (string) preg_replace('/\[\/?[a-z*][^\]]*\]/iu', '', $text);
         $text = (string) preg_replace('/^\s{0,3}(#{1,6}|>|[-*+]|\d+\.)\s+/mu', '', $text);
-        $text = (string) preg_replace('/(\*\*|__|~~|`|\|\|)/u', '', $text);
+        $text = (string) preg_replace('/(\*\*|__|~~|`)/u', '', $text);
         $text = trim((string) preg_replace('/\s+/u', ' ', html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8')));
 
         if ($text === '') {
