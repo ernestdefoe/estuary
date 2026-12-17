@@ -35,6 +35,6 @@ final class Text
         $cut = mb_substr($text, 0, $length);
         $space = mb_strrpos($cut, ' ');
 
-        return rtrim($space !== false && $space > $length * 0.6 ? mb_substr($cut, 0, $space) : $cut, " ,.;:-").'…';
+        return rtrim($space !== false && $space > $length * 0.6 ? mb_substr($cut, 0, $space) : $cut, ' ,.;:-').'…';
     }
 }
