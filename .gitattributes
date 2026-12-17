@@ -4,3 +4,4 @@
 /phpstan.neon export-ignore
 /CLAUDE.md export-ignore
 /screens.json export-ignore
+/screenshots export-ignore
