@@ -12,11 +12,13 @@ use Flarum\Api\Context;
 use Flarum\Api\Endpoint;
 use Flarum\Api\Resource\AbstractResource;
 use Flarum\Api\Resource\Contracts\Listable;
+use Flarum\Api\Resource\Contracts\Paginatable;
 use Flarum\Api\Schema;
 use Flarum\Settings\SettingsRepositoryInterface;
 use Flarum\User\Guest;
 use Tobyz\JsonApiServer\Context as BaseContext;
 use Tobyz\JsonApiServer\Exception\BadRequestException;
+use Tobyz\JsonApiServer\Pagination\OffsetPagination;
 use Tobyz\JsonApiServer\Schema\CustomFilter;
 
 /**
@@ -29,7 +31,7 @@ use Tobyz\JsonApiServer\Schema\CustomFilter;
  *
  * @extends AbstractResource<Entry>
  */
-class EntryResource extends AbstractResource implements Listable
+class EntryResource extends AbstractResource implements Listable, Paginatable
 {
     public const MAX_LIMIT = 50;
 
@@ -102,6 +104,21 @@ class EntryResource extends AbstractResource implements Listable
     public function results(object $query, BaseContext $context): iterable
     {
         return $query instanceof FeedQuery ? $query->page()->entries : [];
+    }
+
+    /**
+     * The feed is paged (by cursor, `page[after]`), so it is Paginatable: Flarum 2.1 refuses `page[...]`
+     * on any list that isn't. The Index endpoint has no offset pagination of its own (the feed has no
+     * offsets); if one is applied, its limit is taken and its offset refused.
+     */
+    public function paginate(object $query, OffsetPagination $pagination): void
+    {
+        if ($pagination->offset > 0) {
+            throw (new BadRequestException('The feed pages with page[after], not page[offset]'))->setSource(['parameter' => 'page[offset]']);
+        }
+        if ($query instanceof FeedQuery) {
+            $query->limit = min(self::MAX_LIMIT, max(1, $pagination->limit));
+        }
     }
 
     public function filters(): array

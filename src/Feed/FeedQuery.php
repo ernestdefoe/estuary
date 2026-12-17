@@ -18,7 +18,7 @@ final class FeedQuery
     private ?Page $page = null;
 
     /** @param \Closure(self): Page $build */
-    public function __construct(public readonly int $limit, private readonly \Closure $build)
+    public function __construct(public int $limit, private readonly \Closure $build)
     {
     }
 
