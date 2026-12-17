@@ -7,27 +7,14 @@ import type Mithril from 'mithril';
 export { default as extend } from './extend';
 
 app.initializers.add('ernestdefoe-estuary', () => {
-  // The items page in the sidebar, under All Discussions.
+  // The feed in the sidebar, right under All Discussions (100).
   extend('flarum/forum/components/IndexSidebar', 'navItems', function (items: ItemList<Mithril.Children>) {
     items.add(
-      'ernestdefoe-estuary-items',
-      <LinkButton href={app.route('ernestdefoe-estuary.items')} icon="fas fa-cube">
-        {app.translator.trans('ernestdefoe-estuary.forum.nav.items')}
+      'estuary',
+      <LinkButton href={app.route('estuary')} icon="fas fa-water">
+        {app.translator.trans('ernestdefoe-estuary.forum.nav')}
       </LinkButton>,
-      85
+      99
     );
   });
-
-  // Each member can turn the notification off in their settings.
-  extend(
-    'flarum/forum/components/NotificationGrid',
-    'notificationTypes',
-    function (items: ItemList<{ name: string; icon: string; label: Mithril.Children }>) {
-      items.add('estuaryItemCreated', {
-        name: 'estuaryItemCreated',
-        icon: 'fas fa-cube',
-        label: app.translator.trans('ernestdefoe-estuary.forum.notifications.item_created_preference'),
-      });
-    }
-  );
 });

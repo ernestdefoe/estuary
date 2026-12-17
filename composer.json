@@ -1,9 +1,13 @@
 {
     "name": "ernestdefoe/estuary",
-    "description": "Estuary for Flarum 2.",
+    "description": "One chronological feed of discussions and of what your extensions publish (Garage builds, Syllabus courses, Callboard calls, Anthology series and chapters), with type filters, for Flarum 2.",
     "keywords": [
         "flarum",
-        "flarum-extension"
+        "flarum-extension",
+        "feed",
+        "activity",
+        "timeline",
+        "homepage"
     ],
     "type": "flarum-extension",
     "license": "MIT",
@@ -25,10 +29,24 @@
         "flarum/core": "^2.0"
     },
     "require-dev": {
+        "ernestdefoe/anthology": "^1.3",
+        "ernestdefoe/callboard": "^1.0",
         "ernestdefoe/flarum-dev-kit": "^1.0",
+        "ernestdefoe/garage": "^1.3",
+        "ernestdefoe/syllabus": "^1.7",
+        "flarum/approval": "^2.0",
         "flarum/phpstan": "^2.0",
+        "flarum/tags": "^2.0",
         "flarum/testing": "^2.0",
         "phpstan/phpstan-strict-rules": "^2.0"
+    },
+    "suggest": {
+        "ernestdefoe/anthology": "New series and chapters in the feed",
+        "ernestdefoe/callboard": "Collaboration calls in the feed",
+        "ernestdefoe/garage": "Published builds in the feed",
+        "ernestdefoe/syllabus": "Published courses in the feed",
+        "flarum/approval": "Discussions waiting for approval stay out of the feed",
+        "flarum/tags": "Discussions in tags hidden from All Discussions stay out of the feed"
     },
     "repositories": [
         {
@@ -51,11 +69,18 @@
             "title": "Estuary",
             "category": "feature",
             "icon": {
-                "name": "fas fa-cube",
-                "backgroundColor": "#4d698e",
+                "name": "fas fa-water",
+                "backgroundColor": "#2f6f8f",
                 "color": "#ffffff"
             },
-            "optional-dependencies": []
+            "optional-dependencies": [
+                "ernestdefoe/anthology",
+                "ernestdefoe/callboard",
+                "ernestdefoe/garage",
+                "ernestdefoe/syllabus",
+                "flarum/approval",
+                "flarum/tags"
+            ]
         }
     },
     "config": {

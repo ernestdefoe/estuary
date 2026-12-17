@@ -3,63 +3,78 @@
 declare(strict_types=1);
 
 /*
- * Estuary for Flarum 2.
+ * Estuary for Flarum 2: one chronological feed of discussions and of what other extensions publish
+ * (Garage builds, Syllabus courses, Callboard calls, Anthology series and chapters, and any source
+ * another extension adds with ErnestDefoe\Estuary\Extend\Feed).
  *
- * Members keep a list of items. Every read and write goes through the JSON:API resource in
- * Api\ItemResource, every permission through Access\ItemPolicy, and a new item tells the
- * administrators through a queued notification (Listener\QueueItemNotification).
+ * Nothing is copied into a table of its own: every page is read from the sources, each through its
+ * own visibility rule plus a published-only rule (Source\QuerySource), merged by keyset.
  *
  * String literals only below, never one of our class constants read at load time: it would
  * autoload during boot and fatal every request while a deploy swaps composer's autoload map.
  */
 
-use ErnestDefoe\Estuary\Access\ItemPolicy;
+use ErnestDefoe\Estuary\Api\EntryResource;
 use ErnestDefoe\Estuary\Api\ForumFields;
-use ErnestDefoe\Estuary\Api\ItemResource;
-use ErnestDefoe\Estuary\Event\ItemCreated;
-use ErnestDefoe\Estuary\Item;
-use ErnestDefoe\Estuary\Listener\QueueItemNotification;
-use ErnestDefoe\Estuary\Notification\ItemCreatedBlueprint;
+use ErnestDefoe\Estuary\Discussions\OnlyApproved;
+use ErnestDefoe\Estuary\Discussions\SkipHiddenTags;
+use ErnestDefoe\Estuary\EstuaryServiceProvider;
+use ErnestDefoe\Estuary\Extend\Feed;
+use ErnestDefoe\Estuary\Integration;
 use Flarum\Api\Resource\ForumResource;
 use Flarum\Extend;
 
 return [
     (new Extend\Frontend('forum'))
         ->js(__DIR__.'/js/dist/forum.js')
-        // Lazy chunks (the items page), fetched when first opened.
+        // The feed page is a lazy chunk, fetched when first opened.
         ->jsDirectory(__DIR__.'/js/dist/forum')
         ->css(__DIR__.'/less/forum.less')
-        ->route('/items', 'ernestdefoe-estuary.items'),
+        ->route('/feed', 'estuary'),
 
     (new Extend\Frontend('admin'))
-        ->js(__DIR__.'/js/dist/admin.js'),
+        ->js(__DIR__.'/js/dist/admin.js')
+        ->css(__DIR__.'/less/admin.less'),
 
     new Extend\Locales(__DIR__.'/locale'),
 
-    new Extend\ApiResource(ItemResource::class),
+    (new Extend\ServiceProvider())
+        ->register(EstuaryServiceProvider::class),
+
+    new Extend\ApiResource(EntryResource::class),
 
     (new Extend\ApiResource(ForumResource::class))
         ->fields(ForumFields::class),
 
-    (new Extend\Policy())
-        ->modelPolicy(Item::class, ItemPolicy::class),
-
-    // A notification's subject model needs its own API resource (here ItemResource), or every
-    // notification list 500s.
-    (new Extend\Notification()) // standards-ok: the subject, Item, has ItemResource
-        ->type(ItemCreatedBlueprint::class, ['alert']),
-
-    (new Extend\Event())
-        ->listen(ItemCreated::class, QueueItemNotification::class),
-
     (new Extend\Settings())
-        ->default('ernestdefoe-estuary.title_max_length', 100),
+        ->default('ernestdefoe-estuary.sources', '[]')
+        ->default('ernestdefoe-estuary.per_page', 20)
+        ->default('ernestdefoe-estuary.callboard_ended', false),
 
-    // Another extension (flarum/tags, say), wired in only while it is enabled. List its package in
-    // composer.json's "suggest" AND extra.flarum-extension.optional-dependencies, so Flarum boots it
-    // first. Never test for its classes instead.
-    // (new Extend\Conditional())
-    //     ->whenExtensionEnabled('<extension-id>', fn (): array => [
-    //         (new Extend\ApiResource(ItemResource::class))->fields(Api\TagFields::class),
-    //     ]),
+    (new Feed())
+        ->source(Integration\DiscussionSource::class),
+
+    // Each integration only while its extension is enabled; each is listed in composer.json's
+    // suggest and optional-dependencies, so it boots first.
+    (new Extend\Conditional())
+        ->whenExtensionEnabled('flarum-approval', fn (): array => [
+            (new Feed())->constrainDiscussions(OnlyApproved::class),
+        ])
+        ->whenExtensionEnabled('flarum-tags', fn (): array => [
+            (new Feed())->constrainDiscussions(SkipHiddenTags::class),
+        ])
+        ->whenExtensionEnabled('ernestdefoe-garage', fn (): array => [
+            (new Feed())->source(Integration\GarageSource::class),
+        ])
+        ->whenExtensionEnabled('ernestdefoe-syllabus', fn (): array => [
+            (new Feed())->source(Integration\SyllabusSource::class),
+        ])
+        ->whenExtensionEnabled('ernestdefoe-callboard', fn (): array => [
+            (new Feed())->source(Integration\CallboardSource::class),
+        ])
+        ->whenExtensionEnabled('ernestdefoe-anthology', fn (): array => [
+            (new Feed())
+                ->source(Integration\SeriesSource::class)
+                ->source(Integration\ChapterSource::class),
+        ]),
 ];

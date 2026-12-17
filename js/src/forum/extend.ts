@@ -1,10 +1,5 @@
 import Extend from 'flarum/common/extenders';
-import Item from './models/Item';
-import ItemCreatedNotification from './components/ItemCreatedNotification';
+import Entry from './models/Entry';
 
-/* The declarative half of the forum: the model, the page (a lazy chunk, fetched when opened) and the notification. */
-export default [
-  new Extend.Store().add('estuary-items', Item),
-  new Extend.Routes().add('ernestdefoe-estuary.items', '/items', () => import('./components/ItemsPage')),
-  new Extend.Notification().add('estuaryItemCreated', ItemCreatedNotification),
-];
+/* The model and the feed page (a lazy chunk, fetched when first opened). */
+export default [new Extend.Store().add('estuary-entries', Entry), new Extend.Routes().add('estuary', '/feed', () => import('./components/FeedPage'))];

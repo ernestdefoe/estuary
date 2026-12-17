@@ -6,12 +6,29 @@ Composer prefixes match class names letter for letter, and the CI's standards jo
 
 ## What this extension is
 
-_Fill this in: what it does, for whom, and the decisions behind it._
+One chronological feed (`/feed`, optional home page) of discussions plus what other extensions publish:
+Garage builds, Syllabus courses, Callboard calls, Anthology series and chapters. Requested by mabioca
+(ernestdefoe.online d/324, post 2732). Free MIT.
 
-It was generated from `ernestdefoe/flarum-extension-template`. The example **Item** (model, JSON:API
-resource `estuary-items`, policy, migration, `/items` page, admin setting, permission,
-notification and tests) shows every piece wired the Floxum-100 way: replace it with the real feature,
-keeping the shape.
+Design decisions (keep them):
+- **No activity table.** mabioca suggested one; we read the sources live instead, so visibility is
+  always the source's own and current (nothing stale, nothing to sync or clean up). Each source is a
+  `Source\QuerySource`: its query = the extension's whereVisibleTo + a published-only rule (owners and
+  moderators see drafts/hidden through visibility alone). 🔒 Allow-list: an `Feed\Entry` carries only
+  its fields.
+- **Keyset, never OFFSET.** Order = published DESC, source key DESC, id DESC (total). Each source
+  fetches limit+1 after the cursor, `Feed\Feed` merges and cuts. `meta.next` is the next cursor.
+- **MySQL trap:** `whereIn(id, <visibility subquery with NOT IN>)` ran per row: Anthology sources took
+  27 s / 15 s at 20k discussions. Such sources read their table in order and check visibility on the
+  window's ids in `keep()` (QuerySource grows windows, bounded by ROUNDS; `stoppedAt()` makes the
+  feed cut the page there so nothing is skipped). Measure with a 20k-row EXPLAIN before adding a source
+  with a deep rule (the scratch test lived in the build session's scratchpad: ZzExplainTest).
+- Discussions a source owns (`ClaimsDiscussions`: Callboard comment threads, Anthology chapters)
+  never show as plain discussions; claims apply while the claiming extension is enabled, even if its
+  source is switched off in the admin.
+- Integrations for other extensions live here behind `Extend\Conditional`; third parties use
+  `Extend\Feed`. Labels are our own locale keys, never another extension's.
+- Home page = core's Basics "Home page" list (BasicsPage.homePageItems), no setting of our own.
 
 ## First steps after generating
 

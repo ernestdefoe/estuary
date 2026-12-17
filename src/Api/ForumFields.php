@@ -4,18 +4,51 @@ declare(strict_types=1);
 
 namespace ErnestDefoe\Estuary\Api;
 
+use ErnestDefoe\Estuary\Sources;
 use Flarum\Api\Context;
 use Flarum\Api\Schema;
+use Flarum\User\User;
 
-/** What the forum payload carries for us. The actor's groups are already loaded: no query. */
+/**
+ * The filter chips for the forum payload: the sources in the feed that the actor could see anything
+ * from, in the admin's order. Administrators also get every registered source, for the settings page.
+ * Settings and permissions only: no query.
+ */
 class ForumFields
 {
-    /** @return list<Schema\Boolean> */
+    public function __construct(private readonly Sources $sources)
+    {
+    }
+
+    /** @return list<Schema\Arr> */
     public function __invoke(): array
     {
         return [
-            Schema\Boolean::make('estuaryCanCreate')
-                ->get(fn (object $forum, Context $context): bool => $context->getActor()->can('ernestdefoe-estuary.create')),
+            Schema\Arr::make('estuarySources')
+                ->get(fn (object $forum, Context $context): array => $this->chips($context->getActor())),
+            Schema\Arr::make('estuaryAllSources')
+                ->visible(fn (object $forum, Context $context): bool => $context->getActor()->isAdmin())
+                ->get(fn (): array => array_map(fn (array $row) => [
+                    'key' => $row['source']->key(),
+                    'label' => $row['source']->label(),
+                    'icon' => $row['source']->icon(),
+                    'on' => $row['on'],
+                    'chip' => $row['chip'],
+                ], $this->sources->arranged())),
         ];
+    }
+
+    /** @return list<array{key: string, label: string, icon: string, color: string|null, chip: bool}> */
+    private function chips(User $actor): array
+    {
+        $chips = [];
+        foreach ($this->sources->arranged() as $row) {
+            $source = $row['source'];
+            if ($row['on'] && $source->available($actor)) {
+                $chips[] = ['key' => $source->key(), 'label' => $source->label(), 'icon' => $source->icon(), 'color' => $source->color(), 'chip' => $row['chip']];
+            }
+        }
+
+        return $chips;
     }
 }
