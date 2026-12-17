@@ -33,4 +33,21 @@ class TextTest extends TestCase
         $this->assertNull(Text::excerpt('<p> </p>'));
         $this->assertNull(Text::excerpt(null));
     }
+
+    #[Test]
+    public function a_post_excerpt_keeps_only_plain_words(): void
+    {
+        $xml = '<r><p>The ending is <ISPOILER><s>>!</s>Bruce dies<e>!&lt;</e></ISPOILER> but <B><s>**</s>wow<e>**</e></B>.</p>'
+            .'<QUOTE><p>someone else\'s words</p></QUOTE><SPOILER><p>the twist</p></SPOILER>'
+            .'<p>See <URL url="https://x.test"><s>[</s>the guide<e>](https://x.test)</e></URL> &lt;tag&gt;.</p><CODE><s>```</s>secret()<e>```</e></CODE><MYEXT>gated text</MYEXT></r>';
+
+        $this->assertSame('The ending is but wow. See the guide <tag>.', Text::excerptFromPost($xml));
+    }
+
+    #[Test]
+    public function a_broken_post_gives_no_excerpt(): void
+    {
+        $this->assertNull(Text::excerptFromPost('<r><p>unclosed'));
+        $this->assertNull(Text::excerptFromPost(''));
+    }
 }

@@ -155,7 +155,7 @@ class ChapterSource extends QuerySource implements ClaimsDiscussions
                 title: (string) $discussion->title,
                 url: $this->url->to('forum')->route('discussion', ['id' => $this->slugs->forResource(Discussion::class)->toSlug($discussion)]),
                 userId: $discussion->user_id !== null ? (int) $discussion->user_id : null,
-                excerpt: $first instanceof CommentPost && $first->hidden_at === null ? Text::excerpt($first->content) : null,
+                excerpt: $first instanceof CommentPost && $first->hidden_at === null ? Text::excerptFromPost($first->parsed_content) : null,
                 imageUrl: $this->covers->url($book),
                 context: $this->translator->trans('ernestdefoe-estuary.lib.chapter_of', ['number' => $numbers[$id] ?? 1, 'series' => (string) $book->title]),
             );

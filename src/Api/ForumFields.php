@@ -45,7 +45,15 @@ class ForumFields
         foreach ($this->sources->arranged() as $row) {
             $source = $row['source'];
             if ($row['on'] && $source->available($actor)) {
-                $chips[] = ['key' => $source->key(), 'label' => $source->label(), 'icon' => $source->icon(), 'color' => $source->color(), 'chip' => $row['chip']];
+                // The colour goes into a style attribute: a #hex colour or nothing, whatever a source returns.
+                $color = $source->color();
+                $chips[] = [
+                    'key' => $source->key(),
+                    'label' => $source->label(),
+                    'icon' => $source->icon(),
+                    'color' => $color !== null && preg_match('/^#[0-9a-f]{3,8}$/i', $color) === 1 ? $color : null,
+                    'chip' => $row['chip'],
+                ];
             }
         }
 

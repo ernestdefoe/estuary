@@ -92,7 +92,7 @@ class DiscussionSource extends QuerySource
                 url: $this->url->to('forum')->route('discussion', ['id' => $this->slugs->forResource(Discussion::class)->toSlug($discussion)]),
                 userId: $discussion->user_id !== null ? (int) $discussion->user_id : null,
                 // The opening post's own words, only while it is a visible comment.
-                excerpt: $first instanceof CommentPost && $first->hidden_at === null ? Text::excerpt($first->content) : null,
+                excerpt: $first instanceof CommentPost && $first->hidden_at === null ? Text::excerptFromPost($first->parsed_content) : null,
                 badges: $replies,
             );
         }

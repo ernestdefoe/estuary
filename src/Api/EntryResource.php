@@ -72,7 +72,8 @@ class EntryResource extends AbstractResource implements Listable, Paginatable
             Schema\Str::make('title')->get(fn (Entry $entry) => $entry->title),
             Schema\Str::make('url')->get(fn (Entry $entry) => $entry->url),
             Schema\Str::make('excerpt')->nullable()->get(fn (Entry $entry) => $entry->excerpt),
-            Schema\Str::make('imageUrl')->nullable()->get(fn (Entry $entry) => $entry->imageUrl),
+            // http(s) only, whatever a source hands over.
+            Schema\Str::make('imageUrl')->nullable()->get(fn (Entry $entry) => is_string($entry->imageUrl) && preg_match('#^https?://[^\s"<>]+$#i', $entry->imageUrl) === 1 ? $entry->imageUrl : null),
             Schema\Str::make('context')->nullable()->get(fn (Entry $entry) => $entry->context),
             Schema\Arr::make('badges')->get(fn (Entry $entry) => $entry->badges),
             Schema\DateTime::make('publishedAt')->get(fn (Entry $entry) => new \DateTimeImmutable($entry->publishedAt.' UTC')),

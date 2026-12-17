@@ -4,10 +4,47 @@ declare(strict_types=1);
 
 namespace ErnestDefoe\Estuary;
 
-/** Short plain-text excerpts from Markdown, BBCode or HTML source. */
+/** Short plain-text excerpts from Markdown, BBCode or HTML source, or from a post's parsed XML. */
 final class Text
 {
     public const EXCERPT = 220;
+
+    /**
+     * 🔒 Elements of a post's parsed XML whose words may reach an excerpt. Everything else is left
+     * out with all it contains: spoilers, quotes of other posts, code, images, and any tag an
+     * extension adds (an allow-list, so a new kind of hidden text stays hidden).
+     */
+    private const POST_TEXT = ['r', 't', 'p', 'br', 'B', 'I', 'U', 'S', 'DEL', 'EM', 'STRONG', 'URL', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'LIST', 'LI'];
+
+    /** An excerpt of a comment post from its parsed XML (CommentPost::$parsed_content). */
+    public static function excerptFromPost(?string $xml, int $length = self::EXCERPT): ?string
+    {
+        if ($xml === null || $xml === '') {
+            return null;
+        }
+
+        $doc = new \DOMDocument();
+        if (! @$doc->loadXML($xml, LIBXML_NONET | LIBXML_NOCDATA) || $doc->documentElement === null) {
+            return null;
+        }
+
+        return self::excerpt(htmlspecialchars(self::words($doc->documentElement), ENT_QUOTES | ENT_HTML5), $length);
+    }
+
+    private static function words(\DOMNode $node): string
+    {
+        $text = '';
+        foreach ($node->childNodes as $child) {
+            if ($child instanceof \DOMText) {
+                $text .= $child->data;
+            } elseif ($child instanceof \DOMElement && in_array($child->tagName, self::POST_TEXT, true)) {
+                $block = in_array($child->tagName, ['p', 'br', 'LI', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6'], true) ? ' ' : '';
+                $text .= $block.self::words($child).$block;
+            }
+        }
+
+        return $text;
+    }
 
     public static function excerpt(?string $source, int $length = self::EXCERPT): ?string
     {
