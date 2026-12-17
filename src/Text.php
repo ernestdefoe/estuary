@@ -14,7 +14,7 @@ final class Text
      * out with all it contains: spoilers, quotes of other posts, code, images, and any tag an
      * extension adds (an allow-list, so a new kind of hidden text stays hidden).
      */
-    private const POST_TEXT = ['r', 't', 'p', 'br', 'B', 'I', 'U', 'S', 'DEL', 'EM', 'STRONG', 'URL', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'LIST', 'LI'];
+    private const POST_TEXT = ['r', 't', 'p', 'br', 'B', 'I', 'U', 'S', 'DEL', 'EM', 'STRONG', 'URL', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'LIST', 'LI', 'USERMENTION', 'POSTMENTION'];
 
     /** An excerpt of a comment post from its parsed XML (CommentPost::$parsed_content). */
     public static function excerptFromPost(?string $xml, int $length = self::EXCERPT): ?string
@@ -23,8 +23,13 @@ final class Text
             return null;
         }
 
+        // Malformed XML gives no excerpt rather than a warning: the entry just shows without one.
+        $previous = libxml_use_internal_errors(true);
         $doc = new \DOMDocument();
-        if (! @$doc->loadXML($xml, LIBXML_NONET | LIBXML_NOCDATA) || $doc->documentElement === null) {
+        $loaded = $doc->loadXML($xml, LIBXML_NONET | LIBXML_NOCDATA);
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+        if (! $loaded || $doc->documentElement === null) {
             return null;
         }
 

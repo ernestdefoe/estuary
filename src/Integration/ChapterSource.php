@@ -28,6 +28,9 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  */
 class ChapterSource extends QuerySource implements ClaimsDiscussions
 {
+    /** The most chapters of one series read to number the page's chapters. */
+    private const NUMBER_CAP = 500;
+
     public function __construct(
         private readonly VisibleDiscussions $discussions,
         private readonly Covers $covers,
@@ -82,7 +85,7 @@ class ChapterSource extends QuerySource implements ClaimsDiscussions
      */
     protected function keep(User $actor, array $ids): array
     {
-        $readable = $this->discussions->query($actor)->whereIn('discussions.id', $ids)->pluck('discussions.id')->all();
+        $readable = array_keys($this->readable($ids, $actor));
         if ($readable === []) {
             return [];
         }
@@ -144,7 +147,9 @@ class ChapterSource extends QuerySource implements ClaimsDiscussions
                 userId: $discussion->user_id !== null ? (int) $discussion->user_id : null,
                 excerpt: $first instanceof CommentPost && $first->hidden_at === null ? Text::excerptFromPost($first->parsed_content) : null,
                 imageUrl: $this->covers->url($book),
-                context: $this->translator->trans('ernestdefoe-estuary.lib.chapter_of', ['number' => $numbers[$id] ?? 1, 'series' => (string) $book->title]),
+                context: isset($numbers[$id])
+                    ? $this->translator->trans('ernestdefoe-estuary.lib.chapter_of', ['number' => $numbers[$id], 'series' => (string) $book->title])
+                    : $this->translator->trans('ernestdefoe-estuary.lib.chapter_in', ['series' => (string) $book->title]),
             );
         }
 
@@ -154,42 +159,72 @@ class ChapterSource extends QuerySource implements ClaimsDiscussions
     /**
      * Each chapter's number as Anthology shows it to this reader: its place among the series'
      * chapters they can read, by position then id. A hidden chapter is never counted, so a number
-     * can't hint that one exists. Ids only, up to the furthest chapter on the page, in two queries.
+     * can't hint that one exists. Ids only, each series read up to its own furthest chapter on the
+     * page, in two queries. Past NUMBER_CAP ids per series on the page, the page gets no numbers
+     * (each entry then names just its series): reading stays bounded however long a series is.
      *
      * @param \Illuminate\Database\Eloquent\Collection<int, Chapter> $chapters
      * @return array<int, int>
      */
     private function numbers(\Illuminate\Database\Eloquent\Collection $chapters, User $actor): array
     {
-        $upTo = 0;
+        $upTo = [];
         foreach ($chapters as $chapter) {
-            $upTo = max($upTo, (int) $chapter->position);
+            $series = (int) $chapter->series_id;
+            $upTo[$series] = max($upTo[$series] ?? 0, (int) $chapter->position);
         }
-        $rows = Chapter::query()
-            ->whereIn('anthology_chapters.series_id', $chapters->pluck('series_id')->unique()->values()->all())
-            ->where('anthology_chapters.position', '<=', $upTo)
-            ->orderBy('anthology_chapters.position')->orderBy('anthology_chapters.discussion_id')
-            ->toBase()->get(['anthology_chapters.discussion_id', 'anthology_chapters.series_id']);
 
+        // One query for every series on the page, each up to its own furthest chapter.
+        $cap = self::NUMBER_CAP * count($upTo);
+        $found = Chapter::query()
+            ->where(function (Builder $q) use ($upTo) {
+                foreach ($upTo as $series => $position) {
+                    $q->orWhere(fn (Builder $one) => $one->where('anthology_chapters.series_id', $series)->where('anthology_chapters.position', '<=', $position));
+                }
+            })
+            ->orderBy('anthology_chapters.position')->orderBy('anthology_chapters.discussion_id')
+            ->limit($cap + 1)
+            ->toBase()->get(['anthology_chapters.discussion_id', 'anthology_chapters.series_id']);
+        if ($found->count() > $cap) {
+            return [];
+        }
+
+        $rows = [];
+        foreach ($found as $row) {
+            if (is_numeric($row->series_id ?? null) && is_numeric($row->discussion_id ?? null)) {
+                $rows[(int) $row->series_id][] = (int) $row->discussion_id;
+            }
+        }
+
+        $readable = $this->readable(array_merge(...array_values($rows)), $actor);
+        $numbers = [];
+        foreach ($rows as $ids) {
+            $count = 0;
+            foreach ($ids as $id) {
+                if (isset($readable[$id])) {
+                    $numbers[$id] = ++$count;
+                }
+            }
+        }
+
+        return $numbers;
+    }
+
+    /**
+     * The discussions among $ids the feed may show the actor, as a set: one primary-key query.
+     *
+     * @param list<int> $ids
+     * @return array<int, true>
+     */
+    private function readable(array $ids, User $actor): array
+    {
         $readable = [];
-        $ids = $rows->pluck('discussion_id')->all();
         foreach ($ids === [] ? [] : $this->discussions->query($actor)->whereIn('discussions.id', $ids)->pluck('discussions.id') as $id) {
             if (is_numeric($id)) {
                 $readable[(int) $id] = true;
             }
         }
 
-        $numbers = [];
-        $count = [];
-        foreach ($rows as $row) {
-            $id = is_numeric($row->discussion_id ?? null) ? (int) $row->discussion_id : 0;
-            $series = is_numeric($row->series_id ?? null) ? (int) $row->series_id : 0;
-            if (isset($readable[$id])) {
-                $count[$series] = ($count[$series] ?? 0) + 1;
-                $numbers[$id] = $count[$series];
-            }
-        }
-
-        return $numbers;
+        return $readable;
     }
 }

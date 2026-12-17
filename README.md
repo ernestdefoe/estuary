@@ -4,10 +4,16 @@
 
 A [Flarum 2](https://flarum.org) extension. One chronological feed of everything your community publishes: new discussions, and new content from your other extensions, newest first, with a filter for each kind.
 
+![The feed](https://raw.githubusercontent.com/ernestdefoe/estuary/1.0.0/screenshots/feed.png)
+
 ## What it does
 
 - **One feed.** The Feed page (`/feed`, linked in the sidebar under All Discussions) mixes new discussions with what your other extensions publish, in the order it was published. Each entry keeps its own kind, title, author, date, picture and short description, and links to its own page. Nothing is turned into a discussion.
 - **Filters.** A chip per kind (Discussions, Builds, Courses, Calls, Series, Chapters). Tap one to show only that kind, tap more to combine them, or "All". The choice stays in the address (`/feed?type=garage,syllabus`), so a filtered feed can be shared.
+![Builds and courses only, dark](https://raw.githubusercontent.com/ernestdefoe/estuary/1.0.0/screenshots/feed-filtered-dark.png)
+
+![On a phone](https://raw.githubusercontent.com/ernestdefoe/estuary/1.0.0/screenshots/phone.png) ![On a phone, dark](https://raw.githubusercontent.com/ernestdefoe/estuary/1.0.0/screenshots/phone-dark.png)
+
 - **Your home page, if you like.** Choose "Feed" under Basics, Home page. All Discussions stays at `/all`.
 - **Only what each visitor may see.** Every kind is read through its own extension's permission rules, on every page, so nothing private, hidden, unapproved, in draft or in a tag the visitor can't open ever shows, and a deleted item is gone at once. A moderator's feed shows published content only, too.
 - **New, not edited.** Entries sort by when the item was first published. Editing a build or changing a call's status updates its entry; it never moves it to the top.
@@ -45,6 +51,8 @@ php flarum cache:clear
 ```
 
 ## Settings
+
+![Sources in the admin](https://raw.githubusercontent.com/ernestdefoe/estuary/1.0.0/screenshots/admin-sources.png)
 
 - **Sources**: turn each kind on or off, choose which filters start selected, and put them in order. A kind from an extension you enable later starts on, at the end.
 - **Entries per page**: 20 by default, up to 50.

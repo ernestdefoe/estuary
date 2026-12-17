@@ -45,6 +45,7 @@ ernestdefoe-estuary:
       series: New series
       chapter: New chapter
     chapter_of: "Chapter {number} of {series}"
+    chapter_in: "In {series}"
     badges:
       replies: "{count, plural, one {# reply} other {# replies}}"
       garage_planning: Planning
