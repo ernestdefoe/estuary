@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ErnestDefoe\Estuary\Tests\integration\api;
 
 use ErnestDefoe\Estuary\Tests\integration\Seeds;
+use Flarum\Locale\TranslatorInterface;
 use Flarum\Testing\integration\RetrievesAuthorizedUsers;
 use Flarum\Testing\integration\TestCase;
 use PHPUnit\Framework\Attributes\Test;
@@ -141,8 +142,9 @@ class FeedVisibilityTest extends TestCase
         $this->assertSame('users', $entry['relationships']['user']['data']['type']);
 
         $chapter = json_decode((string) $this->send($this->request('GET', '/api/estuary-entries')->withQueryParams(['filter' => ['type' => 'anthology-chapters']]))->getBody(), true)['data'][0];
-        // The test app loads no locale strings, so the label is its key here; the number is checked on a forum.
-        $this->assertSame('ernestdefoe-estuary.lib.chapter_of', $chapter['attributes']['context']);
+        // The forum's own sentence, whether or not flarum/testing loads this extension's texts.
+        $label = $this->app()->getContainer()->make(TranslatorInterface::class)->trans('ernestdefoe-estuary.lib.chapter_of', ['number' => 1, 'series' => 'Series 1']);
+        $this->assertSame($label, $chapter['attributes']['context']);
         $this->assertSame('Discussion 7', $chapter['attributes']['title']);
     }
 
